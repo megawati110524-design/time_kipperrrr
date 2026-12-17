@@ -1,0 +1,215 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --vt-x: 50vw;
+    --vt-y: 0px;
+    --vt-r: 140vmax;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Liquid Glass surface styling tuned for high-contrast stage legibility */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(24, 24, 27, 0.09);
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.dark .glass-surface {
+  background: rgba(24, 24, 27, 0.68);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-pill-panel {
+  background: rgba(244, 244, 245, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+}
+
+.dark .glass-pill-panel {
+  background: rgba(39, 39, 42, 0.62);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* View Transitions radial circular theme reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: vt-radial-reveal 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes vt-radial-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-x) var(--vt-y));
+  }
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
+
+/* 3D Timer Card Flip (strictly on the timer card container during POI) */
+.timer-flip-scene {
+  perspective: 1200px;
+}
+
+.timer-flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timer-flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.timer-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.timer-flip-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+
+/* 3-pulse zero-time blink animation when timer hits 00:00 */
+@keyframes timerZeroPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.02);
+  }
+}
+
+.animate-timer-zero-blink {
+  animation: timerZeroPulse 620ms ease-in-out 3;
+}
+
+/* Static fallback beneath the Vanta canvas: faint neutral dot pattern */
+.vanta-static-dots {
+  background-image: radial-gradient(circle, rgba(113, 113, 122, 0.28) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 78%);
+}
+.dark .vanta-static-dots {
+  background-image: radial-gradient(circle, rgba(161, 161, 170, 0.22) 1px, transparent 1.4px);
+}
+
+/* Shared team-name marquee (local presentation only) */
+.team-marquee-viewport {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
+}
+.team-marquee-track {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  will-change: transform;
+  animation: team-marquee var(--mq-dur, 8s) linear infinite;
+}
+.team-marquee-item {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  white-space: nowrap;
+  text-align: left;
+}
+@keyframes team-marquee {
+  0%,
+  14% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(-1 * var(--mq-unit, 0px)), 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-marquee-track {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  .timer-flip-card {
+    transition: opacity 180ms ease;
+    transform: none !important;
+  }
+  .animate-timer-zero-blink {
+    animation: none;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(100deg, rgba(113, 113, 122, 0.16) 30%, rgba(113, 113, 122, 0.32) 50%, rgba(113, 113, 122, 0.16) 70%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+[data-monitor-controls] {
+  max-height: 60vh;
+  transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+}
+
+[data-hide-controls] [data-monitor-controls] {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-width: 0;
+  pointer-events: none;
+}
