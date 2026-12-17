@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidMatchKey(matchKey) {
+      return matchKey is string && matchKey.size() >= 41 && matchKey.size() <= 128 && matchKey.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidTimerState(ts) {
+      return ts is map
+        && ts.size() == 6
+        && ts.keys().hasOnly(['status', 'phase', 'initialDurationMs', 'startedAtMs', 'pausedRemainingMs', 'lastChangedAtMs'])
+        && ts.status in ['IDLE', 'RUNNING', 'PAUSED', 'FINISHED']
+        && ts.phase in ['MAIN', 'OVERTIME', 'INTRO', 'MOTION', 'CASE_BUILDING'];
+    }
+
+    function isValidPoiState(ps) {
+      return ps is map
+        && ps.size() == 10
+        && ps.keys().hasOnly([
+          'active', 'pendingRequest', 'pendingAutoResumeAtMs',
+          'durationMs', 'startedAtMs', 'pausedRemainingMs',
+          'noticeActive', 'noticeUntilMs', 'windowOpened', 'windowClosed'
+        ]);
+    }
+
+    function isValidOvertimeState(os) {
+      return os is map
+        && os.size() == 6
+        && os.keys().hasOnly(['enabled', 'durationMs', 'startedAtMs', 'pausedRemainingMs', 'active', 'paused']);
+    }
+
+    function isValidAllocationState(alloc) {
+      return alloc is map
+        && alloc.size() == 6
+        && alloc.keys().hasOnly(['status', 'winnerIndex', 'startedAtMs', 'durationMs', 'proTeamName', 'kontraTeamName'])
+        && alloc.status in ['IDLE', 'SPINNING', 'STOPPED', 'REVEALED']
+        && alloc.proTeamName is string && alloc.proTeamName.size() <= 120
+        && alloc.kontraTeamName is string && alloc.kontraTeamName.size() <= 120;
+    }
+
+    function isValidConfigTeamsAndDurations(cfg) {
+      return cfg.motionType in ['prepared', 'impromptu']
+        && cfg.team1Name is string && cfg.team1Name.size() <= 120
+        && cfg.team2Name is string && cfg.team2Name.size() <= 120
+        && cfg.teamProName is string && cfg.teamProName.size() <= 120
+        && cfg.teamKontraName is string && cfg.teamKontraName.size() <= 120
+        && cfg.motionText is string && cfg.motionText.size() <= 2000
+        && cfg.caseBuildingDurationMs >= 10000 && cfg.caseBuildingDurationMs <= 3600000
+        && cfg.speaker1Ms >= 10000 && cfg.speaker1Ms <= 3600000
+        && cfg.speaker2Ms >= 10000 && cfg.speaker2Ms <= 3600000
+        && cfg.speaker3Ms >= 10000 && cfg.speaker3Ms <= 3600000
+        && cfg.closingMs >= 10000 && cfg.closingMs <= 3600000;
+    }
+
+    function isValidConfigPoiAndOvertime(cfg) {
+      return cfg.poiDurationMs >= 5000 && cfg.poiDurationMs <= 300000
+        && cfg.poiAllowedSpeakers is list
+        && cfg.poiAllowedSpeakers.size() <= 3
+        && (cfg.poiAllowedSpeakers.size() < 1 || cfg.poiAllowedSpeakers[0] in [1, 2, 3])
+        && (cfg.poiAllowedSpeakers.size() < 2 || cfg.poiAllowedSpeakers[1] in [1, 2, 3])
+        && (cfg.poiAllowedSpeakers.size() < 3 || cfg.poiAllowedSpeakers[2] in [1, 2, 3])
+        && cfg.poiQuota1 in [0, 1, 2, 3, 4, 5]
+        && cfg.poiQuota2 in [0, 1, 2, 3, 4, 5]
+        && cfg.poiQuota3 in [0, 1, 2, 3, 4, 5]
+        && cfg.overtimeDurationMs >= 5000 && cfg.overtimeDurationMs <= 600000;
+    }
+
+    function isValidConfig(cfg) {
+      return cfg is map
+        && cfg.size() == 24
+        && cfg.keys().hasOnly([
+          'motionType', 'team1Name', 'team2Name', 'teamProName', 'teamKontraName',
+          'motionTextEnabled', 'motionText', 'caseBuildingDurationMs',
+          'includeTeamIntro', 'speaker1Ms', 'speaker2Ms', 'speaker3Ms', 'closingMs',
+          'poiEnabled', 'poiConfirmationEnabled', 'poiDurationMs', 'poiOpenAfterMs', 'poiCloseBeforeMs',
+          'poiAllowedSpeakers', 'poiQuota1', 'poiQuota2', 'poiQuota3',
+          'overtimeEnabled', 'overtimeDurationMs'
+        ])
+        && isValidConfigTeamsAndDurations(cfg)
+        && isValidConfigPoiAndOvertime(cfg);
+    }
+
+    function isValidAudioCue(cue) {
+      return cue == null || (
+        cue is map
+        && cue.size() == 4
+        && cue.keys().hasOnly(['cueId', 'kind', 'issuedAtMs', 'source'])
+        && cue.cueId is string && cue.cueId.size() <= 96
+        && cue.kind is string && cue.kind.size() <= 64
+        && cue.source in ['MONITOR', 'REMOTE', 'SYSTEM']
+      );
+    }
+
+    function isValidMatchKeysAndMeta(data, matchKey) {
+      return data.keys().hasOnly([
+          'sessionId', 'sessionToken', 'revoked', 'revision', 'language', 'matchStatus',
+          'matchStage', 'allocationState', 'firedAlertIds',
+          'currentSessionIndex', 'lastCommandId', 'lastCommandSource', 'config', 'sessions',
+          'timerState', 'poiState', 'overtimeState', 'bellConfig', 'voiceConfig',
+          'pendingAudioCue', 'monitorConnectedAtMs', 'remoteConnectedAtMs', 'createdAt', 'updatedAt'
+        ])
+        && (data.size() == 23 || data.size() == 24)
+        && (!('pendingAudioCue' in data) || isValidAudioCue(data.pendingAudioCue))
+        && data.sessionId is string && data.sessionId.size() >= 16 && data.sessionId.size() <= 48
+        && data.sessionToken is string && data.sessionToken.size() >= 24 && data.sessionToken.size() <= 64
+        && (data.sessionId + '_' + data.sessionToken) == matchKey;
+    }
+
+    function isValidMatchStatusAndState(data) {
+      return data.revoked is bool
+        && data.revision is int && data.revision >= 1
+        && data.language in ['id', 'en']
+        && data.matchStatus in ['READY', 'IN_PROGRESS', 'COMPLETED']
+        && data.matchStage in ['SPINNER', 'MOTION', 'CASE_BUILDING', 'DEBATE']
+        && isValidAllocationState(data.allocationState)
+        && data.firedAlertIds is list && data.firedAlertIds.size() <= 48
+        && data.currentSessionIndex is int && data.currentSessionIndex >= 0 && data.currentSessionIndex < 12
+        && data.lastCommandId is string && data.lastCommandId.size() >= 1 && data.lastCommandId.size() <= 96
+        && data.lastCommandSource in ['MONITOR', 'REMOTE', 'SYSTEM'];
+    }
+
+    function isValidMatchAudioAndConn(data) {
+      return data.bellConfig is map && data.bellConfig.size() == 3 && data.bellConfig.keys().hasOnly(['enabled', 'soundType', 'volume'])
+        && data.voiceConfig is map && data.voiceConfig.size() == 3 && data.voiceConfig.keys().hasOnly(['enabled', 'voiceProfile', 'volume'])
+        && data.voiceConfig.voiceProfile is string && data.voiceConfig.voiceProfile.size() <= 40;
+    }
+
+    function isValidMatchDoc(data, matchKey) {
+      return isValidMatchKeysAndMeta(data, matchKey)
+        && isValidMatchStatusAndState(data)
+        && isValidConfig(data.config)
+        && data.sessions is list && data.sessions.size() >= 1 && data.sessions.size() <= 12 && data.sessions[0] is map
+        && isValidTimerState(data.timerState)
+        && isValidPoiState(data.poiState)
+        && isValidOvertimeState(data.overtimeState)
+        && isValidMatchAudioAndConn(data);
+    }
+
+    function isValidMatchEvent(data, eventId) {
+      return data.size() == 8
+        && data.keys().hasOnly(['eventId', 'sessionToken', 'type', 'source', 'message', 'sessionIndex', 'timestampMs', 'createdAt'])
+        && data.eventId == eventId
+        && data.eventId is string && data.eventId.size() >= 4 && data.eventId.size() <= 96 && data.eventId.matches('^[a-zA-Z0-9_-]+$')
+        && data.sessionToken is string && data.sessionToken.size() >= 24 && data.sessionToken.size() <= 64
+        && data.type is string && data.type.size() >= 2 && data.type.size() <= 64
+        && data.source in ['MONITOR', 'REMOTE', 'SYSTEM']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
+        && data.sessionIndex is int && data.sessionIndex >= 0 && data.sessionIndex < 12
+        && data.timestampMs is number && data.timestampMs >= 0;
+    }
+
+    match /matches/{matchKey} {
+      allow list: if false;
+      allow get: if isValidMatchKey(matchKey);
+
+      allow create: if isValidMatchKey(matchKey)
+        && isValidMatchDoc(request.resource.data, matchKey)
+        && request.resource.data.revoked == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isValidMatchKey(matchKey)
+        && isValidMatchDoc(request.resource.data, matchKey)
+        && resource.data.revoked == false
+        && request.resource.data.sessionId == resource.data.sessionId
+        && request.resource.data.sessionToken == resource.data.sessionToken
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.revision > resource.data.revision;
+
+      allow delete: if false;
+
+      match /events/{eventId} {
+        allow list: if isValidMatchKey(matchKey);
+        allow get: if isValidMatchKey(matchKey) && isValidId(eventId);
+        allow create: if isValidMatchKey(matchKey)
+          && isValidId(eventId)
+          && isValidMatchEvent(request.resource.data, eventId)
+          && request.resource.data.createdAt == request.time
+          && exists(/databases/$(database)/documents/matches/$(matchKey))
+          && get(/databases/$(database)/documents/matches/$(matchKey)).data.revoked == false
+          && get(/databases/$(database)/documents/matches/$(matchKey)).data.sessionToken == request.resource.data.sessionToken;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

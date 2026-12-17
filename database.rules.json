@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "matches": {
+      "$key": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['data'])",
+        "data": {
+          ".validate": "newData.isString()"
+        }
+      }
+    },
+    "events": {
+      "$key": {
+        ".read": true,
+        ".write": true,
+        ".indexOn": [
+          "timestampMs"
+        ]
+      }
+    },
+    "acks": {
+      "$key": {
+        ".read": true,
+        "$role": {
+          ".write": "$role === 'MONITOR' || $role === 'REMOTE'",
+          ".validate": "newData.hasChildren(['revision', 'atMs']) && newData.child('revision').isNumber() && newData.child('atMs').isNumber()"
+        }
+      }
+    },
+    "announce": {
+      "$key": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "display": {
+      "$key": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "presence": {
+      "$key": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "soundtest": {
+      "$key": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}

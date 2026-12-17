@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "DebateMatch": {
+      "title": "DebateMatch",
+      "description": "Synchronized state of an active or completed formal debate match shared between Monitor Control Dashboard and Remote Control.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionToken": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["id", "en"]
+        },
+        "matchStatus": {
+          "type": "string",
+          "enum": ["READY", "IN_PROGRESS", "COMPLETED"]
+        },
+        "matchStage": {
+          "type": "string",
+          "enum": ["SPINNER", "MOTION", "CASE_BUILDING", "DEBATE"]
+        },
+        "allocationState": {
+          "type": "object",
+          "description": "Deterministic 7s team allocation spinner state for Impromptu Motion."
+        },
+        "firedAlertIds": {
+          "type": "array",
+          "description": "Deduplicated milestone alert keys fired during Case Building and Speeches."
+        },
+        "currentSessionIndex": {
+          "type": "integer"
+        },
+        "lastCommandId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "lastCommandSource": {
+          "type": "string",
+          "enum": ["MONITOR", "REMOTE", "SYSTEM"]
+        },
+        "config": {
+          "type": "object",
+          "description": "Match configuration including motionType (prepared/impromptu), team names, motion text, Case Building duration, speech durations, POI confirmation mode, window timings, quotas, and overtime."
+        },
+        "sessions": {
+          "type": "array"
+        },
+        "timerState": {
+          "type": "object"
+        },
+        "poiState": {
+          "type": "object",
+          "description": "Active POI timer, pendingRequest confirmation flag, pendingAutoResumeAtMs timestamp, and window flags."
+        },
+        "overtimeState": {
+          "type": "object"
+        },
+        "bellConfig": {
+          "type": "object"
+        },
+        "voiceConfig": {
+          "type": "object"
+        },
+        "pendingAudioCue": {
+          "type": "object"
+        },
+        "monitorConnectedAtMs": {
+          "type": "integer"
+        },
+        "remoteConnectedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "sessionToken",
+        "revoked",
+        "revision",
+        "language",
+        "matchStatus",
+        "matchStage",
+        "allocationState",
+        "firedAlertIds",
+        "currentSessionIndex",
+        "lastCommandId",
+        "lastCommandSource",
+        "config",
+        "sessions",
+        "timerState",
+        "poiState",
+        "overtimeState",
+        "bellConfig",
+        "voiceConfig",
+        "monitorConnectedAtMs",
+        "remoteConnectedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchEvent": {
+      "title": "MatchEvent",
+      "description": "Audit log entry for a debate match action or automatic timer transition.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 96,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionToken": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 64
+        },
+        "type": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "source": {
+          "type": "string",
+          "enum": ["MONITOR", "REMOTE", "SYSTEM"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "sessionIndex": {
+          "type": "integer"
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "eventId",
+        "sessionToken",
+        "type",
+        "source",
+        "message",
+        "sessionIndex",
+        "timestampMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/matches/{matchKey}": {
+      "schema": {
+        "$ref": "#/entities/DebateMatch"
+      },
+      "description": "Active and completed debate match documents keyed by {sessionId}_{sessionToken}."
+    },
+    "/matches/{matchKey}/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/MatchEvent"
+      },
+      "description": "Append-only match event history subcollection under each debate match."
+    }
+  }
+}

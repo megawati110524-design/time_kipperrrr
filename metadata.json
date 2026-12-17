@@ -1,0 +1,6 @@
+{
+  "name": "THE DEBATE TIMEKEEPER",
+  "description": "Professional formal debate timekeeping and match control Progressive Web App with fullscreen Monitor Control Dashboard, QR-paired Remote Control, timestamp-accurate timer, POI window management, overtime, bell system, and offline automatic voice announcements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
